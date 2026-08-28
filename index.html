@@ -83,6 +83,45 @@
     font:inherit; font-weight:700; font-size:14px; color:var(--ink);
     background:#fff; border:2px solid var(--ink); border-radius:12px; padding:8px 12px;
   }
+  .rb-actions{display:flex; gap:8px;}
+  #quizToggle.off{background:var(--cream); color:var(--ink-soft); border-style:dashed;}
+
+  /* ---------- quiz overlay ---------- */
+  #quizOverlay{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(58,49,69,.35); z-index:40; padding:20px;
+  }
+  #quizOverlay.on{display:flex;}
+  .quizbox{
+    background:#fff; border:3px solid var(--ink); border-radius:22px; padding:22px 20px;
+    max-width:420px; width:100%; box-shadow:8px 8px 0 var(--sky);
+  }
+  .quizbox .qtag{
+    display:inline-block; font-size:13px; font-weight:800; letter-spacing:.5px;
+    background:var(--yellow); border:2px solid var(--ink); border-radius:99px; padding:3px 12px;
+    margin-bottom:10px;
+  }
+  .quizbox .qtext{
+    font-size:20px; font-weight:700; line-height:1.35; margin:0 0 6px;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+  .quizbox .qreveal{min-height:18px; font-size:14px; font-weight:700; color:var(--ink-soft);}
+  .quizrow{display:flex; gap:10px; margin-top:10px;}
+  .quizrow input{
+    flex:1; font:inherit; font-size:24px; font-weight:800; text-align:center; color:var(--ink);
+    padding:10px; border:2.5px solid var(--ink); border-radius:14px; min-width:0;
+  }
+  .quizrow button{
+    font:inherit; font-size:17px; font-weight:800; color:var(--ink); background:var(--mint);
+    border:2.5px solid var(--ink); border-radius:14px; padding:10px 18px;
+    box-shadow:0 3px 0 var(--ink);
+  }
+  .quizrow button:active{transform:translateY(2px); box-shadow:0 1px 0 var(--ink);}
+  .qfeedback{min-height:26px; margin-top:10px; font-size:18px; font-weight:800; text-align:center;}
+  .qfeedback.good{color:#2E7D4F;}
+  .qfeedback.bad{color:#C0526B;}
+  @keyframes qshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .quizbox.shake{animation:qshake .3s;}
   .players{display:flex; flex-direction:column; gap:12px;}
   .pcard{
     position:relative; border:2.5px solid var(--ink); border-radius:var(--card-r);
@@ -194,7 +233,10 @@
   <section class="screen" id="gameScreen">
     <div class="roundbar">
       <div class="round">Round <span id="roundNum">1</span></div>
-      <button id="newGameBtn">New game</button>
+      <div class="rb-actions">
+        <button id="quizToggle" aria-pressed="true">🧮 On</button>
+        <button id="newGameBtn">New game</button>
+      </div>
     </div>
 
     <div class="tienote" id="tieNote"></div>
@@ -215,6 +257,20 @@
       </div>
     </div>
   </section>
+</div>
+
+<!-- QUIZ -->
+<div id="quizOverlay">
+  <div class="quizbox" id="quizBox">
+    <span class="qtag">🧮 Maths break!</span>
+    <p class="qtext" id="qText"></p>
+    <div class="qreveal" id="qReveal"></div>
+    <div class="quizrow">
+      <input id="qAnswer" type="number" inputmode="numeric" placeholder="?">
+      <button id="qCheck">Check</button>
+    </div>
+    <div class="qfeedback" id="qFeedback"></div>
+  </div>
 </div>
 
 <!-- WIN -->
@@ -255,8 +311,11 @@ let setupCount = 2;
 let setupNames = [];
 let players = [];      // [{name, total}]
 let rounds = [];       // [[score per player]]
+let roundBonuses = []; // [[bool per player]] — who had the Flip 7 bonus each round
 let bonuses = [];      // [bool] — Flip 7 bonus toggled this round
 let winnerShown = false;
+let quizOn = true;
+let lastQType = null;
 
 // ---------- setup screen ----------
 const nameList = document.getElementById("nameList");
@@ -296,8 +355,10 @@ document.getElementById("startBtn").onclick = ()=>{
     players.push({name:n, total:0});
   }
   rounds = [];
+  roundBonuses = [];
   bonuses = players.map(()=>false);
   winnerShown = false;
+  lastQType = null;
   show("gameScreen");
   renderGame();
 };
@@ -397,15 +458,18 @@ document.getElementById("bankBtn").onclick = ()=>{
     return base + (bonuses[i] ? 15 : 0);
   });
   rounds.push(roundScores);
+  roundBonuses.push(bonuses.slice());
   roundScores.forEach((s,i)=> players[i].total += s);
   bonuses = players.map(()=>false);
   renderGame();
   checkWin();
+  if(!winnerShown && quizOn) askQuestion();
 };
 
 undoBtn.onclick = ()=>{
   if(!rounds.length) return;
   const last = rounds.pop();
+  roundBonuses.pop();
   last.forEach((s,i)=> players[i].total -= s);
   bonuses = players.map(()=>false);
   winnerShown = false;
@@ -507,6 +571,180 @@ function stopConfetti(){
   ctx.clearRect(0,0,canvas.width,canvas.height);
 }
 addEventListener("resize", ()=>{ if(overlay.classList.contains("on")){ canvas.width=innerWidth; canvas.height=innerHeight; } });
+
+// ---------- maths questions ----------
+const quizToggle = document.getElementById("quizToggle");
+quizToggle.onclick = ()=>{
+  quizOn = !quizOn;
+  quizToggle.textContent = quizOn ? "🧮 On" : "🧮 Off";
+  quizToggle.classList.toggle("off", !quizOn);
+  quizToggle.setAttribute("aria-pressed", String(quizOn));
+};
+
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+function buildCandidates(){
+  const c = [];
+  const R = rounds.length - 1;                 // round just banked
+  const rs = rounds[R];                        // this round's scores
+  const rb = roundBonuses[R];
+  const prev = players.map((p,i)=> p.total - rs[i]); // totals before this round
+  const N = players.length;
+
+  // 1. new total (needs prev>0 and score>0)
+  players.forEach((p,i)=>{
+    if(prev[i] > 0 && rs[i] > 0)
+      c.push({t:"newTotal", q:`${p.name} had ${prev[i]} points and scored ${rs[i]} this round. What's ${p.name}'s new total?`, a: p.total});
+  });
+
+  // 2. round pot (2–3 non-zero scorers)
+  {
+    const scorers = players.map((p,i)=>({n:p.name, s:rs[i]})).filter(x=>x.s>0);
+    if(scorers.length >= 2 && scorers.length <= 3){
+      const sum = scorers.reduce((t,x)=>t+x.s, 0);
+      c.push({t:"pot", q:`This round ${scorers.map(x=>`${x.n} scored ${x.s}`).join(", ")}. What did they score altogether?`, a: sum});
+    }
+  }
+
+  // 3. two-round streak
+  if(R >= 1){
+    players.forEach((p,i)=>{
+      const a = rounds[R-1][i], b = rs[i];
+      if(a > 0 && b > 0)
+        c.push({t:"streak", q:`${p.name} scored ${a} last round and ${b} this round. How many points is that across the two rounds?`, a: a+b});
+    });
+  }
+
+  // 4. what-if next round
+  players.forEach(p=>{
+    if(p.total > 0 && p.total < TARGET){
+      const s = pick([15,20,25,30,35,40,45]);
+      c.push({t:"whatIf", q:`${p.name} is on ${p.total}. If ${p.name} scores ${s} next round, what will the total be?`, a: p.total + s});
+    }
+  });
+
+  // 5. race to 200
+  players.forEach(p=>{
+    if(p.total > 0 && p.total < TARGET && TARGET - p.total > 1)
+      c.push({t:"race", q:`${p.name} has ${p.total} points. How many more to reach ${TARGET}?`, a: TARGET - p.total});
+  });
+
+  // 6. gap between two players
+  for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){
+    const a = players[i], b = players[j];
+    if(a.total > 0 && b.total > 0 && Math.abs(a.total-b.total) > 1){
+      const hi = a.total > b.total ? a : b, lo = a.total > b.total ? b : a;
+      c.push({t:"gap", q:`${hi.name} has ${hi.total} and ${lo.name} has ${lo.total}. How far ahead is ${hi.name}?`, a: hi.total - lo.total});
+    }
+  }
+
+  // 7. round duel
+  for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){
+    if(rs[i] > 0 && rs[j] > 0 && Math.abs(rs[i]-rs[j]) > 1){
+      const hi = rs[i] > rs[j] ? i : j, lo = rs[i] > rs[j] ? j : i;
+      c.push({t:"duel", q:`This round ${players[hi].name} scored ${rs[hi]} and ${players[lo].name} scored ${rs[lo]}. How many more did ${players[hi].name} score?`, a: rs[hi] - rs[lo]});
+    }
+  }
+
+  // 8. double trouble
+  players.forEach((p,i)=>{
+    if(rs[i] > 0)
+      c.push({t:"double", q:`${p.name} scored ${rs[i]}. If ${p.name} had flipped the x2 card, what would that be doubled?`, a: rs[i]*2});
+  });
+
+  // 9. half it (even scores only)
+  players.forEach((p,i)=>{
+    if(rs[i] > 0 && rs[i] % 2 === 0)
+      c.push({t:"half", q:`${p.name} scored ${rs[i]}. What's half of ${rs[i]}?`, a: rs[i]/2});
+  });
+
+  // 10. first to last
+  {
+    const nz = players.filter(p=>p.total>0);
+    if(nz.length >= 2){
+      const max = Math.max(...nz.map(p=>p.total)), min = Math.min(...nz.map(p=>p.total));
+      if(max - min > 1)
+        c.push({t:"spread", q:`What's the difference between the leader on ${max} and last place on ${min}?`, a: max - min});
+    }
+  }
+
+  // 11. the chase (clean division only)
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+    if(i===j) continue;
+    const gapv = players[j].total - players[i].total;
+    if(gapv <= 0) continue;
+    for(const d of [5,10,15,20,25]){
+      if(gapv % d === 0 && gapv/d >= 2 && gapv/d <= 8){
+        c.push({t:"chase", q:`${players[i].name} is ${gapv} points behind ${players[j].name}. Scoring ${d} more than ${players[j].name} each round, how many rounds to catch up?`, a: gapv/d});
+        break;
+      }
+    }
+  }
+
+  // 12. bonus breakdown
+  players.forEach((p,i)=>{
+    if(rb[i] && rs[i] > 15)
+      c.push({t:"bonusBack", q:`${p.name} banked ${rs[i]} including the Flip 7 bonus of 15. What did the cards alone add up to?`, a: rs[i] - 15});
+  });
+
+  return c;
+}
+
+const quizOverlay = document.getElementById("quizOverlay");
+const qText = document.getElementById("qText");
+const qReveal = document.getElementById("qReveal");
+const qAnswer = document.getElementById("qAnswer");
+const qFeedback = document.getElementById("qFeedback");
+const quizBox = document.getElementById("quizBox");
+let currentQ = null;
+
+function askQuestion(){
+  let cands = buildCandidates();
+  if(!cands.length) return;
+  const fresh = cands.filter(x=>x.t !== lastQType);
+  currentQ = pick(fresh.length ? fresh : cands);
+  lastQType = currentQ.t;
+  qText.textContent = currentQ.q;
+  qReveal.textContent = "";
+  qAnswer.value = "";
+  qFeedback.textContent = "";
+  qFeedback.className = "qfeedback";
+  quizOverlay.classList.add("on");
+}
+
+document.getElementById("qCheck").onclick = checkQuizAnswer;
+qAnswer.addEventListener("keydown", e=>{ if(e.key === "Enter") checkQuizAnswer(); });
+
+function checkQuizAnswer(){
+  if(!currentQ) return;
+  const v = parseInt(qAnswer.value, 10);
+  if(!Number.isFinite(v)) return;
+  if(v === currentQ.a){
+    qFeedback.textContent = "Correct! ⭐";
+    qFeedback.className = "qfeedback good";
+    setTimeout(()=>{ quizOverlay.classList.remove("on"); currentQ = null; }, 1100);
+  } else {
+    qFeedback.textContent = "Try again!";
+    qFeedback.className = "qfeedback bad";
+    quizBox.classList.remove("shake"); void quizBox.offsetWidth;
+    quizBox.classList.add("shake");
+    qAnswer.select();
+  }
+}
+
+// long-press the question to quietly reveal the answer (parents only!)
+let pressTimer = null;
+qText.addEventListener("pointerdown", ()=>{
+  pressTimer = setTimeout(()=>{
+    if(currentQ){
+      qReveal.textContent = currentQ.a;
+      setTimeout(()=>{ qReveal.textContent = ""; }, 2500);
+    }
+  }, 900);
+});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>
+  qText.addEventListener(ev, ()=>clearTimeout(pressTimer))
+);
 
 renderSetup();
 </script>
