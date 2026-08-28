@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Flip 7">
+<meta name="theme-color" content="#FFF9F0">
+<title>Flip 7 Scorer</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FFF9F0; --ink:#3A3145; --ink-soft:#7A7186;
+    --pink:#FFB3BA; --peach:#FFD8A8; --yellow:#FFF3A3;
+    --mint:#B8E8C5; --sky:#AFD8F5; --lilac:#D6C4F0;
+    --card-r:20px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:"Baloo 2", -apple-system, "SF Pro Rounded", sans-serif;
+    background:linear-gradient(180deg,#FFF9F0 0%, #FBEFE2 100%);
+    min-height:100vh; color:var(--ink);
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:520px; margin:0 auto; padding:16px 16px 40px;}
+
+  /* ---------- wordmark ---------- */
+  .brand{display:flex; align-items:center; justify-content:center; gap:10px; padding:14px 0 4px;}
+  .brand .fan{display:flex;}
+  .brand .fan i{
+    width:16px; height:24px; border-radius:5px; border:2px solid var(--ink);
+    margin-left:-7px; transform-origin:50% 130%;
+  }
+  .brand h1{font-size:30px; font-weight:800; margin:0; letter-spacing:.5px;}
+  .brand h1 span{color:var(--ink-soft); font-weight:600; font-size:18px;}
+
+  .screen{display:none;}
+  .screen.on{display:block;}
+
+  /* ---------- setup ---------- */
+  .panel{
+    background:#fff; border:2.5px solid var(--ink); border-radius:var(--card-r);
+    padding:18px; margin-top:14px; box-shadow:6px 6px 0 rgba(58,49,69,.12);
+  }
+  .label{font-weight:700; font-size:15px; margin-bottom:8px; display:block;}
+  .stepper{display:flex; align-items:center; gap:14px; justify-content:center; margin:6px 0 4px;}
+  .stepper button{
+    width:52px; height:52px; border-radius:16px; border:2.5px solid var(--ink);
+    background:var(--yellow); font:inherit; font-size:26px; font-weight:800; color:var(--ink);
+  }
+  .stepper button:disabled{opacity:.35;}
+  .stepper .count{font-size:34px; font-weight:800; min-width:48px; text-align:center;}
+  .names{margin-top:14px; display:flex; flex-direction:column; gap:10px;}
+  .name-row{display:flex; align-items:center; gap:10px;}
+  .chip{width:22px; height:32px; border-radius:7px; border:2px solid var(--ink); flex:none;}
+  .name-row input{
+    flex:1; font:inherit; font-size:17px; font-weight:600; color:var(--ink);
+    padding:12px 14px; border:2.5px solid var(--ink); border-radius:14px; background:var(--cream);
+    min-width:0;
+  }
+  .name-row input:focus{outline:3px solid var(--sky); outline-offset:1px;}
+  .btn-main{
+    width:100%; margin-top:18px; padding:16px; font:inherit; font-size:19px; font-weight:800;
+    color:var(--ink); background:var(--mint); border:2.5px solid var(--ink); border-radius:16px;
+    box-shadow:0 4px 0 var(--ink); cursor:pointer;
+  }
+  .btn-main:active{transform:translateY(3px); box-shadow:0 1px 0 var(--ink);}
+  .hint{text-align:center; color:var(--ink-soft); font-size:14px; margin-top:12px; font-weight:600;}
+
+  /* ---------- game ---------- */
+  .roundbar{
+    display:flex; align-items:center; justify-content:space-between; margin:10px 2px 12px;
+  }
+  .roundbar .round{font-size:22px; font-weight:800;}
+  .roundbar button{
+    font:inherit; font-weight:700; font-size:14px; color:var(--ink);
+    background:#fff; border:2px solid var(--ink); border-radius:12px; padding:8px 12px;
+  }
+  .players{display:flex; flex-direction:column; gap:12px;}
+  .pcard{
+    position:relative; border:2.5px solid var(--ink); border-radius:var(--card-r);
+    padding:14px 16px 16px;
+  }
+  .pcard::after{ /* stacked-card shadow in the player's pastel */
+    content:""; position:absolute; inset:0; border:2.5px solid var(--ink); border-radius:var(--card-r);
+    transform:translate(5px,5px) rotate(.6deg); z-index:-1; background:rgba(58,49,69,.08);
+  }
+  .pcard .toprow{display:flex; align-items:center; gap:10px;}
+  .pcard .pname{
+    font-size:18px; font-weight:800; background:transparent; border:none; color:var(--ink);
+    font-family:inherit; flex:1; min-width:0; padding:2px 0; border-bottom:2px dashed transparent;
+  }
+  .pcard .pname:focus{outline:none; border-bottom-color:var(--ink);}
+  .pcard .total{font-size:32px; font-weight:800; line-height:1;}
+  .pcard .total small{font-size:14px; font-weight:700; color:var(--ink-soft);}
+  .leader-star{font-size:18px;}
+  .meter{height:8px; border:2px solid var(--ink); border-radius:99px; background:#fff; margin:10px 0 12px; overflow:hidden;}
+  .meter i{display:block; height:100%; background:var(--ink); border-radius:99px; transition:width .4s ease;}
+  .scorerow{display:flex; align-items:center; gap:10px;}
+  .scorerow label{font-weight:700; font-size:14px; color:var(--ink-soft);}
+  .scorerow input{
+    flex:1; font:inherit; font-size:20px; font-weight:700; text-align:center; color:var(--ink);
+    padding:10px; border:2.5px solid var(--ink); border-radius:14px; background:#fff; min-width:0;
+  }
+  .scorerow input:focus{outline:3px solid rgba(58,49,69,.25);}
+  .bonus{
+    flex:none; font:inherit; font-size:14px; font-weight:800; color:var(--ink);
+    background:#fff; border:2.5px solid var(--ink); border-radius:12px; padding:10px 12px;
+    box-shadow:0 3px 0 var(--ink); cursor:pointer; white-space:nowrap;
+  }
+  .bonus:active{transform:translateY(2px); box-shadow:0 1px 0 var(--ink);}
+  .bonus.on{
+    background:var(--yellow); transform:translateY(2px); box-shadow:0 1px 0 var(--ink);
+  }
+  .tienote{
+    display:none; margin:0 0 12px; padding:10px 14px; font-weight:700; font-size:15px;
+    text-align:center; background:var(--yellow); border:2.5px solid var(--ink); border-radius:14px;
+  }
+  .tienote.on{display:block;}
+  .bank{margin-top:16px;}
+  .undo{
+    width:100%; margin-top:10px; padding:12px; font:inherit; font-size:15px; font-weight:700;
+    color:var(--ink); background:#fff; border:2px solid var(--ink); border-radius:14px;
+  }
+  .undo:disabled{opacity:.35;}
+
+  /* ---------- history ---------- */
+  .history{margin-top:22px;}
+  .history h2{font-size:18px; font-weight:800; margin:0 0 8px 2px;}
+  .tablewrap{overflow-x:auto; border:2.5px solid var(--ink); border-radius:16px; background:#fff;}
+  table{border-collapse:collapse; width:100%; min-width:280px;}
+  th,td{padding:9px 12px; text-align:center; font-size:15px; white-space:nowrap;}
+  th{font-weight:800; border-bottom:2.5px solid var(--ink);}
+  tbody tr:nth-child(even){background:var(--cream);}
+  td:first-child, th:first-child{font-weight:800; text-align:left;}
+  tfoot td{border-top:2.5px solid var(--ink); font-weight:800; font-size:16px;}
+  .empty{color:var(--ink-soft); font-weight:600; text-align:center; padding:18px; font-size:14px;}
+
+  /* ---------- win overlay ---------- */
+  #winOverlay{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(255,249,240,.92); z-index:50; text-align:center; padding:24px;
+  }
+  #winOverlay.on{display:flex;}
+  .winbox{position:relative; z-index:2;}
+  .winbox .big7{
+    width:96px; height:132px; margin:0 auto 18px; background:#fff; border:3px solid var(--ink);
+    border-radius:18px; display:flex; align-items:center; justify-content:center;
+    font-size:64px; font-weight:800; transform:rotate(-4deg);
+    box-shadow:8px 8px 0 var(--lilac), 16px 16px 0 var(--sky);
+  }
+  .winbox h2{font-size:34px; font-weight:800; margin:0 0 6px; line-height:1.15;}
+  .winbox p{font-size:17px; font-weight:600; color:var(--ink-soft); margin:0 0 22px;}
+  .winbox .btn-main{max-width:280px;}
+  .winbox .undo{max-width:280px; margin-left:auto; margin-right:auto; display:block; background:transparent;}
+  #confetti{position:fixed; inset:0; z-index:1; pointer-events:none;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important; animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="brand">
+    <div class="fan" id="brandFan"></div>
+    <h1>Flip 7 <span>scorer</span></h1>
+  </header>
+
+  <!-- SETUP -->
+  <section class="screen on" id="setupScreen">
+    <div class="panel">
+      <span class="label">Players</span>
+      <div class="stepper">
+        <button id="minusBtn" aria-label="Remove a player">−</button>
+        <div class="count" id="playerCount">2</div>
+        <button id="plusBtn" aria-label="Add a player">+</button>
+      </div>
+      <div class="names" id="nameList"></div>
+      <button class="btn-main" id="startBtn">Start game</button>
+    </div>
+    <p class="hint">First to 200 wins. Scores live in this tab — keep it open during the game.</p>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen" id="gameScreen">
+    <div class="roundbar">
+      <div class="round">Round <span id="roundNum">1</span></div>
+      <button id="newGameBtn">New game</button>
+    </div>
+
+    <div class="tienote" id="tieNote"></div>
+    <div class="players" id="playerCards"></div>
+
+    <button class="btn-main bank" id="bankBtn">Bank round scores</button>
+    <button class="undo" id="undoBtn" disabled>Undo last round</button>
+
+    <div class="history">
+      <h2>Round history</h2>
+      <div class="tablewrap">
+        <div class="empty" id="historyEmpty">No rounds banked yet — flip some cards!</div>
+        <table id="historyTable" style="display:none">
+          <thead><tr id="historyHead"></tr></thead>
+          <tbody id="historyBody"></tbody>
+          <tfoot><tr id="historyFoot"></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- WIN -->
+<div id="winOverlay">
+  <canvas id="confetti"></canvas>
+  <div class="winbox">
+    <div class="big7">7</div>
+    <h2 id="winTitle">Congratulations!</h2>
+    <p id="winSub"></p>
+    <button class="btn-main" id="winNewGame">New game</button>
+    <button class="undo" id="keepPlaying">Keep playing</button>
+  </div>
+</div>
+
+<script>
+const PASTELS = [
+  {name:"pink",  hex:"#FFB3BA"},
+  {name:"peach", hex:"#FFD8A8"},
+  {name:"yellow",hex:"#FFF3A3"},
+  {name:"mint",  hex:"#B8E8C5"},
+  {name:"sky",   hex:"#AFD8F5"},
+  {name:"lilac", hex:"#D6C4F0"},
+];
+const TARGET = 200;
+const colorFor = i => PASTELS[i % PASTELS.length].hex;
+
+// brand fan
+const fan = document.getElementById("brandFan");
+PASTELS.forEach((p,i)=>{
+  const el = document.createElement("i");
+  el.style.background = p.hex;
+  el.style.transform = `rotate(${(i-2.5)*9}deg)`;
+  fan.appendChild(el);
+});
+
+// ---------- state ----------
+let setupCount = 2;
+let setupNames = [];
+let players = [];      // [{name, total}]
+let rounds = [];       // [[score per player]]
+let bonuses = [];      // [bool] — Flip 7 bonus toggled this round
+let winnerShown = false;
+
+// ---------- setup screen ----------
+const nameList = document.getElementById("nameList");
+const playerCountEl = document.getElementById("playerCount");
+const minusBtn = document.getElementById("minusBtn");
+const plusBtn = document.getElementById("plusBtn");
+
+function renderSetup(){
+  playerCountEl.textContent = setupCount;
+  minusBtn.disabled = setupCount <= 2;
+  plusBtn.disabled = setupCount >= 12;
+  nameList.innerHTML = "";
+  for(let i=0;i<setupCount;i++){
+    const row = document.createElement("div");
+    row.className = "name-row";
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.style.background = colorFor(i);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 18;
+    input.value = setupNames[i] ?? "";
+    input.placeholder = `Player ${i+1}`;
+    input.addEventListener("input", ()=>{ setupNames[i] = input.value; });
+    input.addEventListener("focus", ()=> input.select());
+    row.append(chip, input);
+    nameList.appendChild(row);
+  }
+}
+minusBtn.onclick = ()=>{ if(setupCount>2){ setupCount--; renderSetup(); } };
+plusBtn.onclick  = ()=>{ if(setupCount<12){ setupCount++; renderSetup(); } };
+
+document.getElementById("startBtn").onclick = ()=>{
+  players = [];
+  for(let i=0;i<setupCount;i++){
+    const n = (setupNames[i]||"").trim() || `Player ${i+1}`;
+    players.push({name:n, total:0});
+  }
+  rounds = [];
+  bonuses = players.map(()=>false);
+  winnerShown = false;
+  show("gameScreen");
+  renderGame();
+};
+
+// ---------- game screen ----------
+const playerCards = document.getElementById("playerCards");
+const roundNumEl = document.getElementById("roundNum");
+const undoBtn = document.getElementById("undoBtn");
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
+  document.getElementById(id).classList.add("on");
+}
+
+function leaderIndex(){
+  let best = -1, idx = -1;
+  players.forEach((p,i)=>{ if(p.total > best){ best = p.total; idx = i; } });
+  return best > 0 ? idx : -1;
+}
+
+function renderGame(){
+  document.getElementById("tieNote").classList.remove("on");
+  roundNumEl.textContent = rounds.length + 1;
+  undoBtn.disabled = rounds.length === 0;
+  const lead = leaderIndex();
+
+  playerCards.innerHTML = "";
+  players.forEach((p,i)=>{
+    const card = document.createElement("div");
+    card.className = "pcard";
+    card.style.background = colorFor(i);
+
+    const top = document.createElement("div");
+    top.className = "toprow";
+
+    const nameIn = document.createElement("input");
+    nameIn.className = "pname";
+    nameIn.value = p.name;
+    nameIn.maxLength = 18;
+    nameIn.setAttribute("aria-label","Edit player name");
+    nameIn.addEventListener("input", ()=>{ p.name = nameIn.value.trim() || `Player ${i+1}`; renderHistory(); });
+    nameIn.addEventListener("focus", ()=> nameIn.select());
+
+    const total = document.createElement("div");
+    total.className = "total";
+    total.innerHTML = `${p.total}<small> / ${TARGET}</small>`;
+
+    top.appendChild(nameIn);
+    if(i === lead){
+      const star = document.createElement("span");
+      star.className = "leader-star";
+      star.title = "In the lead";
+      star.textContent = "⭐";
+      top.appendChild(star);
+    }
+    top.appendChild(total);
+
+    const meter = document.createElement("div");
+    meter.className = "meter";
+    const fill = document.createElement("i");
+    fill.style.width = Math.min(100, p.total / TARGET * 100) + "%";
+    meter.appendChild(fill);
+
+    const srow = document.createElement("div");
+    srow.className = "scorerow";
+    const lab = document.createElement("label");
+    lab.textContent = "This round";
+    const score = document.createElement("input");
+    score.type = "number";
+    score.inputMode = "numeric";
+    score.min = "0";
+    score.placeholder = "0";
+    score.id = "score-" + i;
+    const bonus = document.createElement("button");
+    bonus.type = "button";
+    bonus.className = "bonus" + (bonuses[i] ? " on" : "");
+    bonus.textContent = "Flip 7 +15";
+    bonus.title = "Toggle the Flip 7 bonus — added when the round is banked";
+    bonus.setAttribute("aria-pressed", bonuses[i] ? "true" : "false");
+    bonus.onclick = ()=>{
+      bonuses[i] = !bonuses[i];
+      bonus.classList.toggle("on", bonuses[i]);
+      bonus.setAttribute("aria-pressed", bonuses[i] ? "true" : "false");
+    };
+    srow.append(lab, score, bonus);
+
+    card.append(top, meter, srow);
+    playerCards.appendChild(card);
+  });
+  renderHistory();
+}
+
+document.getElementById("bankBtn").onclick = ()=>{
+  const roundScores = players.map((p,i)=>{
+    const v = parseInt(document.getElementById("score-"+i).value, 10);
+    const base = Number.isFinite(v) ? Math.max(0, v) : 0;
+    return base + (bonuses[i] ? 15 : 0);
+  });
+  rounds.push(roundScores);
+  roundScores.forEach((s,i)=> players[i].total += s);
+  bonuses = players.map(()=>false);
+  renderGame();
+  checkWin();
+};
+
+undoBtn.onclick = ()=>{
+  if(!rounds.length) return;
+  const last = rounds.pop();
+  last.forEach((s,i)=> players[i].total -= s);
+  bonuses = players.map(()=>false);
+  winnerShown = false;
+  renderGame();
+};
+
+function resetToSetup(){
+  setupNames = players.length ? players.map(p=>p.name) : setupNames;
+  setupCount = Math.max(2, players.length || setupCount);
+  hideWin();
+  show("setupScreen");
+  renderSetup();
+}
+document.getElementById("newGameBtn").onclick = resetToSetup;
+document.getElementById("winNewGame").onclick = resetToSetup;
+document.getElementById("keepPlaying").onclick = ()=>{ hideWin(); };
+
+// ---------- history ----------
+function renderHistory(){
+  const table = document.getElementById("historyTable");
+  const empty = document.getElementById("historyEmpty");
+  if(!rounds.length){ table.style.display="none"; empty.style.display="block"; return; }
+  table.style.display="table"; empty.style.display="none";
+
+  const head = document.getElementById("historyHead");
+  head.innerHTML = "<th>Round</th>" + players.map(p=>`<th>${esc(p.name)}</th>`).join("");
+
+  const body = document.getElementById("historyBody");
+  body.innerHTML = rounds.map((r,ri)=>
+    `<tr><td>${ri+1}</td>${r.map(s=>`<td>${s}</td>`).join("")}</tr>`
+  ).join("");
+
+  const foot = document.getElementById("historyFoot");
+  foot.innerHTML = "<td>Total</td>" + players.map(p=>`<td>${p.total}</td>`).join("");
+}
+function esc(s){ return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+// ---------- win + confetti ----------
+const overlay = document.getElementById("winOverlay");
+const canvas = document.getElementById("confetti");
+const ctx = canvas.getContext("2d");
+let confettiPieces = [], confettiRAF = null;
+
+function checkWin(){
+  if(winnerShown) return;
+  const max = Math.max(...players.map(p=>p.total));
+  if(max < TARGET) return;
+  const tops = players.filter(p=>p.total === max);
+  if(tops.length > 1){
+    // tied at the top — play on
+    const note = document.getElementById("tieNote");
+    note.textContent = `${tops.map(p=>p.name).join(" & ")} are tied at ${max} — play on until someone leads outright!`;
+    note.classList.add("on");
+    return;
+  }
+  const top = tops[0];
+  winnerShown = true;
+  document.getElementById("winTitle").textContent = `Congratulations ${top.name}!`;
+  document.getElementById("winSub").textContent = `${top.total} points in ${rounds.length} round${rounds.length===1?"":"s"} 🎉`;
+  overlay.classList.add("on");
+  startConfetti();
+}
+
+function hideWin(){
+  overlay.classList.remove("on");
+  stopConfetti();
+}
+
+function startConfetti(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  confettiPieces = Array.from({length:140}, ()=>({
+    x: Math.random()*canvas.width,
+    y: -20 - Math.random()*canvas.height*0.5,
+    w: 8+Math.random()*8, h: 5+Math.random()*6,
+    color: PASTELS[Math.floor(Math.random()*PASTELS.length)].hex,
+    vy: 2+Math.random()*3, vx: -1.5+Math.random()*3,
+    rot: Math.random()*Math.PI, vr: -0.12+Math.random()*0.24
+  }));
+  const step = ()=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    confettiPieces.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr;
+      if(p.y > canvas.height+20){ p.y=-20; p.x=Math.random()*canvas.width; }
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.fillStyle=p.color;
+      ctx.strokeStyle="rgba(58,49,69,.35)"; ctx.lineWidth=1;
+      ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.strokeRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.restore();
+    });
+    confettiRAF = requestAnimationFrame(step);
+  };
+  step();
+}
+function stopConfetti(){
+  if(confettiRAF) cancelAnimationFrame(confettiRAF);
+  confettiRAF = null;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+addEventListener("resize", ()=>{ if(overlay.classList.contains("on")){ canvas.width=innerWidth; canvas.height=innerHeight; } });
+
+renderSetup();
+</script>
+</body>
+</html>
